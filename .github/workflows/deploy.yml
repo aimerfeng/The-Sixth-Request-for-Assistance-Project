@@ -39,7 +39,7 @@ jobs:
         run: dotnet publish AutoCamera/AutoCamera.csproj -c Release -o release
 
       - name: Change base href
-        run: sed -i 's/<base href="\/" \/>/<base href="\/AutoCamera\/" \/>/g' release/wwwroot/index.html
+        run: sed -i 's/<base href="\/" \/>/<base href="\/The-Sixth-Request-for-Assistance-Project\/" \/>/g' release/wwwroot/index.html
 
       - name: Add .nojekyll
         run: touch release/wwwroot/.nojekyll
