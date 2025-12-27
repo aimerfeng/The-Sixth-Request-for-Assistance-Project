@@ -1,0 +1,119 @@
+@page "/"
+@inject ICameraService CameraService
+@inject IPhotoService PhotoService
+@inject ITimerService TimerService
+@implements IDisposable
+
+<PageTitle>Auto Camera - 自动拍照</PageTitle>
+
+<div class="index-page" @onkeydown="HandleKeyDown" tabindex="0" @ref="_pageElement">
+    <div class="main-section">
+        <PhotoCapture />
+        
+        @if (CameraService.HasPermission)
+        {
+            <AutoTimer />
+        }
+    </div>
+    
+    <div class="gallery-section">
+        <PhotoGallery />
+    </div>
+    
+    @if (CameraService.HasPermission && CameraService.IsActive)
+    {
+        <div class="keyboard-hints">
+            <span class="hint-item"><kbd>Space</kbd> 拍照</span>
+            <span class="hint-item"><kbd>S</kbd> 开始/停止自动拍照</span>
+            <span class="hint-item"><kbd>C</kbd> 切换相机</span>
+        </div>
+    }
+</div>
+
+@code {
+    private ElementReference _pageElement;
+
+    protected override void OnInitialized()
+    {
+        CameraService.OnStateChanged += HandleStateChanged;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            // Focus the page element to enable keyboard shortcuts
+            try
+            {
+                await _pageElement.FocusAsync();
+            }
+            catch
+            {
+                // Ignore focus errors
+            }
+        }
+    }
+
+    private async Task HandleKeyDown(KeyboardEventArgs e)
+    {
+        // Only handle shortcuts when camera is active
+        if (!CameraService.IsActive) return;
+
+        switch (e.Key)
+        {
+            case " ": // Space - Capture photo
+            case "Spacebar":
+                if (!TimerService.IsRunning)
+                {
+                    await CapturePhoto();
+                }
+                break;
+                
+            case "s": // S - Start/Stop auto capture
+            case "S":
+                ToggleAutoCapture();
+                break;
+                
+            case "c": // C - Switch camera
+            case "C":
+                await SwitchCamera();
+                break;
+        }
+    }
+
+    private async Task CapturePhoto()
+    {
+        var base64 = await CameraService.CapturePhotoAsync();
+        if (!string.IsNullOrEmpty(base64))
+        {
+            PhotoService.AddPhoto(base64);
+        }
+    }
+
+    private void ToggleAutoCapture()
+    {
+        if (TimerService.IsRunning)
+        {
+            TimerService.Stop();
+        }
+        else
+        {
+            TimerService.Start();
+        }
+    }
+
+    private async Task SwitchCamera()
+    {
+        await CameraService.SwitchCameraAsync();
+    }
+
+    private void HandleStateChanged(CameraState state)
+    {
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        CameraService.OnStateChanged -= HandleStateChanged;
+    }
+}

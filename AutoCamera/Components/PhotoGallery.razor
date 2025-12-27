@@ -1,0 +1,107 @@
+@inject IPhotoService PhotoService
+@implements IDisposable
+
+<div class="photo-gallery">
+    <div class="gallery-header">
+        <h3>照片 (@PhotoService.Photos.Count)</h3>
+        @if (PhotoService.Photos.Count > 0)
+        {
+            <button class="btn btn-link btn-clear" @onclick="ClearAll">
+                清空全部
+            </button>
+        }
+    </div>
+    
+    @if (PhotoService.Photos.Count == 0)
+    {
+        <div class="empty-gallery">
+            <p>还没有照片</p>
+            <p class="hint">拍摄照片后会显示在这里</p>
+        </div>
+    }
+    else
+    {
+        <div class="thumbnail-grid">
+            @foreach (var photo in PhotoService.Photos.Reverse())
+            {
+                <div class="thumbnail-item" @onclick="() => SelectPhoto(photo.Id)">
+                    <img src="@photo.DataUrl" alt="Photo @photo.CapturedAt.ToString("HH:mm:ss")" />
+                    <span class="thumbnail-time">@photo.CapturedAt.ToString("HH:mm:ss")</span>
+                </div>
+            }
+        </div>
+    }
+    
+    @if (PhotoService.SelectedPhoto != null)
+    {
+        <div class="modal-overlay" @onclick="CloseModal">
+            <div class="modal-content" @onclick:stopPropagation="true">
+                <button class="btn-close-modal" @onclick="CloseModal">×</button>
+                <img src="@PhotoService.SelectedPhoto.DataUrl" alt="Full size photo" class="full-photo" />
+                <div class="modal-info">
+                    <span>拍摄时间: @PhotoService.SelectedPhoto.CapturedAt.ToString("yyyy-MM-dd HH:mm:ss")</span>
+                </div>
+                <div class="modal-actions">
+                    <button class="btn btn-primary" @onclick="DownloadPhoto">
+                        📥 下载
+                    </button>
+                    <button class="btn btn-danger" @onclick="DeletePhoto">
+                        🗑️ 删除
+                    </button>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    protected override void OnInitialized()
+    {
+        PhotoService.OnPhotosChanged += HandlePhotosChanged;
+    }
+
+    private void SelectPhoto(Guid id)
+    {
+        PhotoService.SelectPhoto(id);
+        StateHasChanged();
+    }
+
+    private void CloseModal()
+    {
+        PhotoService.SelectPhoto(Guid.Empty);
+        StateHasChanged();
+    }
+
+    private async Task DownloadPhoto()
+    {
+        if (PhotoService.SelectedPhoto != null)
+        {
+            await PhotoService.DownloadPhotoAsync(PhotoService.SelectedPhoto.Id);
+        }
+    }
+
+    private void DeletePhoto()
+    {
+        if (PhotoService.SelectedPhoto != null)
+        {
+            var id = PhotoService.SelectedPhoto.Id;
+            CloseModal();
+            PhotoService.DeletePhoto(id);
+        }
+    }
+
+    private void ClearAll()
+    {
+        PhotoService.ClearAll();
+    }
+
+    private void HandlePhotosChanged()
+    {
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        PhotoService.OnPhotosChanged -= HandlePhotosChanged;
+    }
+}

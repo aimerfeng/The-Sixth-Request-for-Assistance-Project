@@ -1,0 +1,164 @@
+@inject ICameraService CameraService
+@inject IPhotoService PhotoService
+@inject ITimerService TimerService
+@implements IDisposable
+
+<div class="photo-capture">
+    @if (!CameraService.HasPermission)
+    {
+        <div class="permission-request">
+            <p>需要相机权限才能使用此应用</p>
+            <button class="btn btn-primary" @onclick="RequestPermission" disabled="@_isRequesting">
+                @(_isRequesting ? "请求中..." : "授权相机")
+            </button>
+            @if (!string.IsNullOrEmpty(CameraService.ErrorMessage))
+            {
+                <p class="error-message">@CameraService.ErrorMessage</p>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="camera-container">
+            <div class="video-wrapper">
+                <video @ref="_videoElement" autoplay playsinline muted class="video-preview @(_showFlash ? "flash" : "")"></video>
+                @if (TimerService.IsRunning)
+                {
+                    <div class="auto-capture-indicator">
+                        <span class="recording-dot"></span>
+                        自动拍照中
+                    </div>
+                }
+                @if (TimerService.IsRunning)
+                {
+                    <div class="countdown-overlay">@TimerService.RemainingSeconds</div>
+                }
+            </div>
+            
+            <div class="controls">
+                <div class="main-controls">
+                    @if (!CameraService.IsActive)
+                    {
+                        <button class="btn btn-primary btn-start" @onclick="StartCamera">
+                            启动相机
+                        </button>
+                    }
+                    else
+                    {
+                        <button class="btn btn-capture" @onclick="CapturePhoto" disabled="@TimerService.IsRunning">
+                            <span class="capture-icon"></span>
+                        </button>
+                    }
+                </div>
+                
+                @if (CameraService.IsActive)
+                {
+                    <div class="secondary-controls">
+                        <button class="btn btn-icon" @onclick="SwitchCamera" title="切换相机">
+                            <span class="switch-icon">🔄</span>
+                        </button>
+                        <button class="btn btn-icon btn-stop" @onclick="StopCamera" title="停止相机">
+                            <span class="stop-icon">⏹</span>
+                        </button>
+                    </div>
+                }
+            </div>
+            
+            @if (!string.IsNullOrEmpty(CameraService.ErrorMessage))
+            {
+                <p class="error-message">@CameraService.ErrorMessage</p>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private ElementReference _videoElement;
+    private bool _isRequesting;
+    private bool _showFlash;
+
+    protected override void OnInitialized()
+    {
+        CameraService.OnStateChanged += HandleStateChanged;
+        CameraService.OnPhotoCaptured += HandlePhotoCaptured;
+        TimerService.OnTick += HandleTimerTick;
+        TimerService.OnCaptureTrigger += HandleAutoCapture;
+    }
+
+    private async Task RequestPermission()
+    {
+        _isRequesting = true;
+        StateHasChanged();
+        
+        await CameraService.RequestPermissionAsync();
+        
+        _isRequesting = false;
+        StateHasChanged();
+    }
+
+    private async Task StartCamera()
+    {
+        await CameraService.StartPreviewAsync(_videoElement);
+    }
+
+    private async Task StopCamera()
+    {
+        TimerService.Stop();
+        await CameraService.StopPreviewAsync();
+    }
+
+    private async Task CapturePhoto()
+    {
+        var base64 = await CameraService.CapturePhotoAsync();
+        if (!string.IsNullOrEmpty(base64))
+        {
+            PhotoService.AddPhoto(base64);
+            await ShowFlashEffect();
+        }
+    }
+
+    private async Task SwitchCamera()
+    {
+        await CameraService.SwitchCameraAsync();
+    }
+
+    private async Task ShowFlashEffect()
+    {
+        _showFlash = true;
+        StateHasChanged();
+        await Task.Delay(150);
+        _showFlash = false;
+        StateHasChanged();
+    }
+
+    private void HandleStateChanged(CameraState state)
+    {
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void HandlePhotoCaptured(string base64)
+    {
+        // Photo captured event - can be used for additional effects
+    }
+
+    private void HandleTimerTick()
+    {
+        InvokeAsync(StateHasChanged);
+    }
+
+    private async void HandleAutoCapture()
+    {
+        await InvokeAsync(async () =>
+        {
+            await CapturePhoto();
+        });
+    }
+
+    public void Dispose()
+    {
+        CameraService.OnStateChanged -= HandleStateChanged;
+        CameraService.OnPhotoCaptured -= HandlePhotoCaptured;
+        TimerService.OnTick -= HandleTimerTick;
+        TimerService.OnCaptureTrigger -= HandleAutoCapture;
+    }
+}

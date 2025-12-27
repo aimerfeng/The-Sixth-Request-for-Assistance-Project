@@ -1,0 +1,122 @@
+@inject ITimerService TimerService
+@inject ICameraService CameraService
+@implements IDisposable
+
+<div class="auto-timer">
+    <h3>自动拍照</h3>
+    
+    <div class="interval-setting">
+        <label for="interval">拍照间隔: @_intervalSeconds 秒</label>
+        <input type="range" 
+               id="interval" 
+               min="1" 
+               max="60" 
+               @bind="_intervalSeconds" 
+               @bind:event="oninput"
+               @onchange="OnIntervalChanged"
+               disabled="@TimerService.IsRunning" />
+        <div class="interval-labels">
+            <span>1秒</span>
+            <span>60秒</span>
+        </div>
+    </div>
+    
+    <div class="timer-controls">
+        @if (!TimerService.IsRunning)
+        {
+            <button class="btn btn-primary btn-start-timer" 
+                    @onclick="StartTimer" 
+                    disabled="@(!CameraService.IsActive)">
+                开始自动拍照
+            </button>
+        }
+        else
+        {
+            <button class="btn btn-danger btn-stop-timer" @onclick="StopTimer">
+                停止
+            </button>
+        }
+    </div>
+    
+    @if (TimerService.IsRunning)
+    {
+        <div class="countdown-display">
+            <div class="countdown-circle">
+                <svg viewBox="0 0 100 100">
+                    <circle class="countdown-bg" cx="50" cy="50" r="45" />
+                    <circle class="countdown-progress" 
+                            cx="50" cy="50" r="45" 
+                            style="stroke-dashoffset: @CalculateStrokeDashoffset()" />
+                </svg>
+                <span class="countdown-number">@TimerService.RemainingSeconds</span>
+            </div>
+            <p class="countdown-label">下次拍照</p>
+        </div>
+    }
+    
+    @if (!CameraService.IsActive && !TimerService.IsRunning)
+    {
+        <p class="hint">请先启动相机</p>
+    }
+</div>
+
+@code {
+    private int _intervalSeconds = 5;
+    private const double CircleCircumference = 2 * Math.PI * 45;
+
+    protected override void OnInitialized()
+    {
+        _intervalSeconds = TimerService.IntervalSeconds;
+        TimerService.OnTick += HandleTick;
+        CameraService.OnStateChanged += HandleCameraStateChanged;
+    }
+
+    private void OnIntervalChanged(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out int value))
+        {
+            _intervalSeconds = Math.Clamp(value, 1, 60);
+            TimerService.SetInterval(_intervalSeconds);
+        }
+    }
+
+    private void StartTimer()
+    {
+        TimerService.SetInterval(_intervalSeconds);
+        TimerService.Start();
+        StateHasChanged();
+    }
+
+    private void StopTimer()
+    {
+        TimerService.Stop();
+        StateHasChanged();
+    }
+
+    private void HandleTick()
+    {
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void HandleCameraStateChanged(CameraState state)
+    {
+        if (state != CameraState.Active && TimerService.IsRunning)
+        {
+            TimerService.Stop();
+        }
+        InvokeAsync(StateHasChanged);
+    }
+
+    private double CalculateStrokeDashoffset()
+    {
+        if (TimerService.IntervalSeconds == 0) return CircleCircumference;
+        var progress = (double)TimerService.RemainingSeconds / TimerService.IntervalSeconds;
+        return CircleCircumference * (1 - progress);
+    }
+
+    public void Dispose()
+    {
+        TimerService.OnTick -= HandleTick;
+        CameraService.OnStateChanged -= HandleCameraStateChanged;
+    }
+}
