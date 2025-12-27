@@ -79,7 +79,10 @@ public class CameraService : ICameraService
         try
         {
             var base64 = await _cameraInterop.CaptureFrameAsync(_videoElement);
-            OnPhotoCaptured?.Invoke(base64);
+            if (base64 != null)
+            {
+                OnPhotoCaptured?.Invoke(base64);
+            }
             return base64;
         }
         catch (Exception ex)

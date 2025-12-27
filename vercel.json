@@ -1,6 +1,4 @@
 {
-  "buildCommand": "dotnet publish AutoCamera/AutoCamera.csproj -c Release -o output",
-  "outputDirectory": "output/wwwroot",
   "routes": [
     {
       "src": "/_framework/(.*)",
